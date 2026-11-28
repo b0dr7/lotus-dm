@@ -699,6 +699,7 @@ impl eframe::App for LotusApp {
             ctx,
             &self.queue,
             self.settings.global_speed_limit_kbps,
+            self.settings.language,
             &p,
         );
         self.details_panel(ctx, &p);

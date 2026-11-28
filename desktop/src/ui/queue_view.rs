@@ -151,7 +151,7 @@ pub fn summary_line(ui: &mut egui::Ui, queue: &[DownloadJob], p: &Palette) {
     });
 }
 
-pub fn status_bar(ctx: &egui::Context, queue: &[DownloadJob], limit_kbps: u64, p: &Palette) {
+pub fn status_bar(ctx: &egui::Context, queue: &[DownloadJob], limit_kbps: u64, lang: Lang, p: &Palette) {
     egui::TopBottomPanel::bottom("status")
         .frame(
             egui::Frame::side_top_panel(&ctx.style())
@@ -166,15 +166,15 @@ pub fn status_bar(ctx: &egui::Context, queue: &[DownloadJob], limit_kbps: u64, p
                     .filter(|job| job.status == JobStatus::Running)
                     .count();
                 ui.label(
-                    RichText::new(format!("{}  ·  {} active", format::speed(total_speed(queue)), active))
+                    RichText::new(format!("{}  ·  {} {}", format::speed(total_speed(queue)), active, i18n::tr(lang, Key::StatActive)))
                         .size(12.0)
                         .color(p.muted),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let limit = if limit_kbps == 0 {
-                        "No speed limit".to_string()
+                        i18n::tr(lang, Key::NoSpeedLimit).to_string()
                     } else {
-                        format!("Limit {} KB/s", limit_kbps)
+                        format!("{}", i18n::tr(lang, Key::LimitKbps).replace("{}", &limit_kbps.to_string()))
                     };
                     ui.label(RichText::new(limit).size(12.0).color(p.muted));
                 });
