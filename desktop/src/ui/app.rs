@@ -835,6 +835,7 @@ impl eframe::App for LotusApp {
             &mut self.queue,
             &mut self.batch_dialog,
             &self.settings.default_folder,
+            self.settings.language,
             &p,
         );
         zip_pick::zip_window(
