@@ -105,7 +105,7 @@ pub fn add_dialog_window(
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 let can_submit = !dialog.url.trim().is_empty();
-                let add = egui::Button::new(RichText::new(i18n::tr(lang, Key::Add)).color(p.bg)).fill(p.accent);
+                let add = egui::Button::new(RichText::new(i18n::tr(lang, Key::AddUrl)).color(p.bg)).fill(p.accent);
                 if ui.add_enabled(can_submit, add).clicked() {
                     submit = true;
                 }
