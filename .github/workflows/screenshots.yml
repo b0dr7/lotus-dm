@@ -44,13 +44,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Firefox
-        run: sudo apt-get update && sudo apt-get install -y firefox
+      - name: Install Chromium
+        run: sudo apt-get update && sudo apt-get install -y chromium-browser || sudo apt-get install -y chromium
       - name: Capture extension popup
         run: |
           mkdir -p screenshots
-          # Render the popup HTML in headless Firefox for a visual reference
-          firefox --headless --screenshot screenshots/extension-firefox.png --window-size=420,520 "file://$(pwd)/extension/firefox/popup.html" 2>/dev/null || true
+          chromium --headless --screenshot=screenshots/extension-firefox.png --window-size=420,520 "file://$(pwd)/extension/firefox/popup.html" 2>/dev/null || chromium-browser --headless --screenshot=screenshots/extension-firefox.png --window-size=420,520 "file://$(pwd)/extension/firefox/popup.html" 2>/dev/null || true
           ls -la screenshots/
       - uses: actions/upload-artifact@v4
         with:
