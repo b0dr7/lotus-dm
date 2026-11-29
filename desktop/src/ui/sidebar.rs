@@ -1,11 +1,30 @@
-use eframe::egui::{self, Align2, Color32, FontId, Pos2, RichText, Sense, Stroke, Vec2};
+use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 
 use crate::ui::theme::Palette;
 
 const LOGO_SIDE: f32 = 64.0;
 const PILL_HEIGHT: f32 = 34.0;
 
-pub fn nav_pill(ui: &mut egui::Ui, label: &str, selected: bool, p: &Palette) -> bool {
+/// Small muted section label above a group of nav pills.
+pub fn section_header(ui: &mut egui::Ui, text: &str, p: &Palette) {
+    ui.add_space(16.0);
+    ui.label(
+        RichText::new(text.to_uppercase())
+            .size(10.0)
+            .strong()
+            .color(p.muted),
+    );
+    ui.add_space(7.0);
+}
+
+/// One nav row: label on the left, optional count badge on the right.
+pub fn nav_pill(
+    ui: &mut egui::Ui,
+    label: &str,
+    badge: Option<usize>,
+    selected: bool,
+    p: &Palette,
+) -> bool {
     let size = Vec2::new(ui.available_width().max(0.0), PILL_HEIGHT);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let painter = ui.painter();
@@ -23,7 +42,36 @@ pub fn nav_pill(ui: &mut egui::Ui, label: &str, selected: bool, p: &Palette) -> 
     } else {
         p.text
     };
-    painter.text(
+
+    let mut label_right = rect.right() - 12.0;
+    if let Some(count) = badge {
+        let shown = count.to_string();
+        let (fg, bg) = if selected {
+            (p.bg, p.accent)
+        } else {
+            (p.muted, p.surface2)
+        };
+        let galley = painter.layout_no_wrap(shown, FontId::proportional(11.0), fg);
+        let badge_w = galley.size().x + 14.0;
+        let badge_h = 17.0;
+        let badge_rect = Rect::from_center_size(
+            Pos2::new(rect.right() - 10.0 - badge_w / 2.0, rect.center().y),
+            Vec2::new(badge_w, badge_h),
+        );
+        painter.rect_filled(badge_rect, egui::CornerRadius::same(9), bg);
+        painter.galley(
+            badge_rect.min + Vec2::new(7.0, (badge_h - galley.size().y) / 2.0),
+            galley,
+            fg,
+        );
+        label_right = badge_rect.left() - 8.0;
+    }
+
+    let clip = Rect::from_min_max(
+        Pos2::new(rect.left(), rect.top()),
+        Pos2::new(label_right.max(rect.left() + 1.0), rect.bottom()),
+    );
+    painter.with_clip_rect(clip).text(
         rect.left_center() + Vec2::new(14.0, 0.0),
         Align2::LEFT_CENTER,
         label,

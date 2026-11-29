@@ -1,4 +1,4 @@
-use eframe::egui::{self, RichText, Stroke};
+use eframe::egui::{self, RichText, Stroke, Vec2};
 
 use crate::core::queue::{host_of, DownloadJob, JobStatus};
 use crate::core::settings::Lang;
@@ -81,21 +81,27 @@ pub fn show(ctx: &egui::Context, job: &mut DownloadJob, lang: Lang, p: &Palette)
             });
             ui.add_space(6.0);
 
-            ui.label(
-                RichText::new(job.filename.as_str())
-                    .size(14.0)
-                    .color(p.text),
-            );
-            ui.add_space(2.0);
-            ui.label(
-                RichText::new(format!(
-                    "{}  ·  {}",
-                    job.status.label(),
-                    format::percent_text(job.received_bytes, job.total_bytes)
-                ))
-                .size(12.0)
-                .color(p.muted),
-            );
+            ui.horizontal(|ui| {
+                let (rect, _) = ui.allocate_exact_size(Vec2::new(34.0, 34.0), egui::Sense::hover());
+                crate::ui::file_icon::draw(ui, rect, &job.filename, p);
+                ui.add_space(10.0);
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new(job.filename.as_str())
+                            .size(14.0)
+                            .color(p.text),
+                    );
+                    ui.label(
+                        RichText::new(format!(
+                            "{}  ·  {}",
+                            job.status.label(),
+                            format::percent_text(job.received_bytes, job.total_bytes)
+                        ))
+                        .size(12.0)
+                        .color(p.muted),
+                    );
+                });
+            });
             ui.add_space(10.0);
 
             let fraction = if job.total_bytes == 0 {
