@@ -819,7 +819,7 @@ impl eframe::App for LotusApp {
                 settings_view::settings_panel(ui, &mut self.settings, self.bridge_port, &p)
             }
             Nav::Help => {
-                help_view::help_panel(ui, &p);
+                help_view::help_panel(ui, self.settings.language, &p);
             }
         });
 

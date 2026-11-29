@@ -1,10 +1,12 @@
 use eframe::egui::{self, RichText};
 
+use crate::core::settings::Lang;
+use crate::ui::i18n::{self, Key};
 use crate::ui::theme::Palette;
 
-pub fn help_panel(ui: &mut egui::Ui, p: &Palette) {
+pub fn help_panel(ui: &mut egui::Ui, lang: Lang, p: &Palette) {
     ui.add_space(16.0);
-    ui.heading("Help");
+    ui.heading(i18n::tr(lang, Key::HelpTitle));
     ui.label(
         RichText::new("Browser extension and troubleshooting.")
             .color(p.muted)
