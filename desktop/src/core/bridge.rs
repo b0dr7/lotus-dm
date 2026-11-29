@@ -1,4 +1,3 @@
-
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{self, Sender};
@@ -110,13 +109,21 @@ fn serve(mut stream: TcpStream, tx: &Sender<AddRequest>, cmd_tx: &Sender<BridgeC
     }
     if let Some(origin) = origin.as_deref() {
         if !extension_origin(origin) {
-            respond(&mut stream, 403, "{\"ok\":false,\"error\":\"origin not allowed\"}");
+            respond(
+                &mut stream,
+                403,
+                "{\"ok\":false,\"error\":\"origin not allowed\"}",
+            );
             return false;
         }
     }
     set_reply_origin(origin.as_deref());
     if content_length > MAX_BODY {
-        respond(&mut stream, 413, "{\"ok\":false,\"error\":\"body too large\"}");
+        respond(
+            &mut stream,
+            413,
+            "{\"ok\":false,\"error\":\"body too large\"}",
+        );
         return false;
     }
 
@@ -150,7 +157,11 @@ fn serve(mut stream: TcpStream, tx: &Sender<AddRequest>, cmd_tx: &Sender<BridgeC
         ("POST", "/add") | ("POST", "/") => {
             let parsed: Option<AddBody> = serde_json::from_slice(&body).ok();
             let Some(parsed) = parsed else {
-                respond(&mut stream, 400, "{\"ok\":false,\"error\":\"expected a JSON body\"}");
+                respond(
+                    &mut stream,
+                    400,
+                    "{\"ok\":false,\"error\":\"expected a JSON body\"}",
+                );
                 return false;
             };
             queue_one(&mut stream, tx, parsed.url, parsed.filename, parsed.quality)
@@ -160,57 +171,96 @@ fn serve(mut stream: TcpStream, tx: &Sender<AddRequest>, cmd_tx: &Sender<BridgeC
             if cmd_tx.send(BridgeCmd::List { reply: reply_tx }).is_ok() {
                 match reply_rx.recv_timeout(Duration::from_secs(5)) {
                     Ok(jobs) => {
-                        let payload = serde_json::to_string(&jobs).unwrap_or_else(|_| "[]".to_string());
+                        let payload =
+                            serde_json::to_string(&jobs).unwrap_or_else(|_| "[]".to_string());
                         respond(&mut stream, 200, &payload);
                     }
                     Err(_) => respond(&mut stream, 503, "{\"ok\":false,\"error\":\"timeout\"}"),
                 }
             } else {
-                respond(&mut stream, 503, "{\"ok\":false,\"error\":\"window closed\"}");
+                respond(
+                    &mut stream,
+                    503,
+                    "{\"ok\":false,\"error\":\"window closed\"}",
+                );
             }
             false
         }
         ("POST", "/pause") => {
             let id = query_param(query, "id").unwrap_or_default();
             let (reply_tx, reply_rx) = mpsc::channel();
-            if cmd_tx.send(BridgeCmd::Pause { id, reply: reply_tx }).is_ok() {
+            if cmd_tx
+                .send(BridgeCmd::Pause {
+                    id,
+                    reply: reply_tx,
+                })
+                .is_ok()
+            {
                 match reply_rx.recv_timeout(Duration::from_secs(5)) {
                     Ok(ok) => respond(&mut stream, 200, &format!("{{\"ok\":{ok}}}")),
                     Err(_) => respond(&mut stream, 503, "{\"ok\":false,\"error\":\"timeout\"}"),
                 }
             } else {
-                respond(&mut stream, 503, "{\"ok\":false,\"error\":\"window closed\"}");
+                respond(
+                    &mut stream,
+                    503,
+                    "{\"ok\":false,\"error\":\"window closed\"}",
+                );
             }
             false
         }
         ("POST", "/resume") => {
             let id = query_param(query, "id").unwrap_or_default();
             let (reply_tx, reply_rx) = mpsc::channel();
-            if cmd_tx.send(BridgeCmd::Resume { id, reply: reply_tx }).is_ok() {
+            if cmd_tx
+                .send(BridgeCmd::Resume {
+                    id,
+                    reply: reply_tx,
+                })
+                .is_ok()
+            {
                 match reply_rx.recv_timeout(Duration::from_secs(5)) {
                     Ok(ok) => respond(&mut stream, 200, &format!("{{\"ok\":{ok}}}")),
                     Err(_) => respond(&mut stream, 503, "{\"ok\":false,\"error\":\"timeout\"}"),
                 }
             } else {
-                respond(&mut stream, 503, "{\"ok\":false,\"error\":\"window closed\"}");
+                respond(
+                    &mut stream,
+                    503,
+                    "{\"ok\":false,\"error\":\"window closed\"}",
+                );
             }
             false
         }
         ("POST", "/cancel") => {
             let id = query_param(query, "id").unwrap_or_default();
             let (reply_tx, reply_rx) = mpsc::channel();
-            if cmd_tx.send(BridgeCmd::Cancel { id, reply: reply_tx }).is_ok() {
+            if cmd_tx
+                .send(BridgeCmd::Cancel {
+                    id,
+                    reply: reply_tx,
+                })
+                .is_ok()
+            {
                 match reply_rx.recv_timeout(Duration::from_secs(5)) {
                     Ok(ok) => respond(&mut stream, 200, &format!("{{\"ok\":{ok}}}")),
                     Err(_) => respond(&mut stream, 503, "{\"ok\":false,\"error\":\"timeout\"}"),
                 }
             } else {
-                respond(&mut stream, 503, "{\"ok\":false,\"error\":\"window closed\"}");
+                respond(
+                    &mut stream,
+                    503,
+                    "{\"ok\":false,\"error\":\"window closed\"}",
+                );
             }
             false
         }
         _ => {
-            respond(&mut stream, 404, "{\"ok\":false,\"error\":\"unknown route\"}");
+            respond(
+                &mut stream,
+                404,
+                "{\"ok\":false,\"error\":\"unknown route\"}",
+            );
             false
         }
     }
@@ -225,8 +275,10 @@ fn queue_one(
 ) -> bool {
     let url = url.trim().to_string();
     let lower = url.to_ascii_lowercase();
-    let ok = (url.starts_with("http://") || url.starts_with("https://")
-        || lower.starts_with("ftp://") || lower.starts_with("magnet:?"))
+    let ok = (url.starts_with("http://")
+        || url.starts_with("https://")
+        || lower.starts_with("ftp://")
+        || lower.starts_with("magnet:?"))
         && url.len() <= 8192;
     if !ok {
         respond(
@@ -242,7 +294,14 @@ fn queue_one(
     let quality = quality
         .map(|name| name.trim().to_string())
         .filter(|name| !name.is_empty() && name.len() <= 20);
-    if tx.send(AddRequest { url, filename, quality }).is_err() {
+    if tx
+        .send(AddRequest {
+            url,
+            filename,
+            quality,
+        })
+        .is_err()
+    {
         respond(stream, 503, "{\"ok\":false,\"error\":\"window closed\"}");
         return false;
     }
@@ -267,7 +326,12 @@ fn read_headers(stream: &mut TcpStream) -> Option<Head> {
             return None;
         }
         match stream.read(&mut chunk) {
-            Ok(0) => return Some(Head { head: buf, rest: Vec::new() }),
+            Ok(0) => {
+                return Some(Head {
+                    head: buf,
+                    rest: Vec::new(),
+                })
+            }
             Ok(n) => buf.extend_from_slice(&chunk[..n]),
             Err(_) => return None,
         }
