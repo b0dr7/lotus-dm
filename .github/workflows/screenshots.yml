@@ -73,10 +73,10 @@ jobs:
       - name: Run emulator and capture
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
-          arch: arm64-v8a
-          target: google_apis
-          emulator-boot-timeout: 600
+          api-level: 21
+          arch: x86
+          target: default
+          emulator-boot-timeout: 300
           script: |
             mkdir -p screenshots
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
