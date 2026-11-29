@@ -26,23 +26,83 @@ pub struct Quality {
 
 pub fn video_qualities() -> Vec<Quality> {
     vec![
-        Quality { kind: MediaKind::Video, label: "2160p".to_string(), ext: "mp4".to_string(), height: Some(2160) },
-        Quality { kind: MediaKind::Video, label: "1440p".to_string(), ext: "mp4".to_string(), height: Some(1440) },
-        Quality { kind: MediaKind::Video, label: "1080p".to_string(), ext: "mp4".to_string(), height: Some(1080) },
-        Quality { kind: MediaKind::Video, label: "720p".to_string(), ext: "mp4".to_string(), height: Some(720) },
-        Quality { kind: MediaKind::Video, label: "480p".to_string(), ext: "mp4".to_string(), height: Some(480) },
-        Quality { kind: MediaKind::Video, label: "360p".to_string(), ext: "mp4".to_string(), height: Some(360) },
-        Quality { kind: MediaKind::Video, label: "240p".to_string(), ext: "mp4".to_string(), height: Some(240) },
+        Quality {
+            kind: MediaKind::Video,
+            label: "2160p".to_string(),
+            ext: "mp4".to_string(),
+            height: Some(2160),
+        },
+        Quality {
+            kind: MediaKind::Video,
+            label: "1440p".to_string(),
+            ext: "mp4".to_string(),
+            height: Some(1440),
+        },
+        Quality {
+            kind: MediaKind::Video,
+            label: "1080p".to_string(),
+            ext: "mp4".to_string(),
+            height: Some(1080),
+        },
+        Quality {
+            kind: MediaKind::Video,
+            label: "720p".to_string(),
+            ext: "mp4".to_string(),
+            height: Some(720),
+        },
+        Quality {
+            kind: MediaKind::Video,
+            label: "480p".to_string(),
+            ext: "mp4".to_string(),
+            height: Some(480),
+        },
+        Quality {
+            kind: MediaKind::Video,
+            label: "360p".to_string(),
+            ext: "mp4".to_string(),
+            height: Some(360),
+        },
+        Quality {
+            kind: MediaKind::Video,
+            label: "240p".to_string(),
+            ext: "mp4".to_string(),
+            height: Some(240),
+        },
     ]
 }
 
 pub fn audio_qualities() -> Vec<Quality> {
     vec![
-        Quality { kind: MediaKind::Audio, label: "mp3".to_string(), ext: "mp3".to_string(), height: None },
-        Quality { kind: MediaKind::Audio, label: "aac".to_string(), ext: "aac".to_string(), height: None },
-        Quality { kind: MediaKind::Audio, label: "opus".to_string(), ext: "opus".to_string(), height: None },
-        Quality { kind: MediaKind::Audio, label: "flac".to_string(), ext: "flac".to_string(), height: None },
-        Quality { kind: MediaKind::Audio, label: "wav".to_string(), ext: "wav".to_string(), height: None },
+        Quality {
+            kind: MediaKind::Audio,
+            label: "mp3".to_string(),
+            ext: "mp3".to_string(),
+            height: None,
+        },
+        Quality {
+            kind: MediaKind::Audio,
+            label: "aac".to_string(),
+            ext: "aac".to_string(),
+            height: None,
+        },
+        Quality {
+            kind: MediaKind::Audio,
+            label: "opus".to_string(),
+            ext: "opus".to_string(),
+            height: None,
+        },
+        Quality {
+            kind: MediaKind::Audio,
+            label: "flac".to_string(),
+            ext: "flac".to_string(),
+            height: None,
+        },
+        Quality {
+            kind: MediaKind::Audio,
+            label: "wav".to_string(),
+            ext: "wav".to_string(),
+            height: None,
+        },
     ]
 }
 
@@ -109,11 +169,7 @@ pub fn output_name(url: &str, quality: &Quality) -> String {
 
 pub(super) fn run(job: DownloadJob, control: Arc<Control>, tx: Sender<Event>) {
     if control.cancelled() {
-        fail(
-            &tx,
-            &job.id,
-            "media download cancelled".to_string(),
-        );
+        fail(&tx, &job.id, "media download cancelled".to_string());
         return;
     }
     let pick = job.quality.as_deref().unwrap_or("720p");
@@ -125,7 +181,7 @@ pub(super) fn run(job: DownloadJob, control: Arc<Control>, tx: Sender<Event>) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0000_0080);
+        command.creation_flags(0x0800_0000); /* CREATE_NO_WINDOW */
     }
     command.arg("--no-playlist");
     if kind == MediaKind::Audio {
@@ -137,11 +193,17 @@ pub(super) fn run(job: DownloadJob, control: Arc<Control>, tx: Sender<Event>) {
             .arg(&quality.ext);
     } else {
         let height = quality.height.unwrap_or(720);
-        command.arg("-f").arg(format!("bestvideo[height<={height}]+bestaudio/best[height<={height}]"));
+        command.arg("-f").arg(format!(
+            "bestvideo[height<={height}]+bestaudio/best[height<={height}]"
+        ));
     }
     command
         .arg("-o")
-        .arg(format!("{}/{}", job.folder.replace('\\', "/"), output_name(&job.url, &quality)))
+        .arg(format!(
+            "{}/{}",
+            job.folder.replace('\\', "/"),
+            output_name(&job.url, &quality)
+        ))
         .arg(&job.url);
 
     let output = match command.output() {

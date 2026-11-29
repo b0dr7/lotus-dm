@@ -90,7 +90,7 @@ fn detect_system_light() -> bool {
             "/v",
             "AppsUseLightTheme",
         ])
-        .creation_flags(0x0000_0080)
+        .creation_flags(0x0800_0000) /* CREATE_NO_WINDOW - no console flash */
         .output();
     match output {
         Ok(out) => String::from_utf8_lossy(&out.stdout).contains("0x1"),

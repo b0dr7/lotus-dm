@@ -1,4 +1,3 @@
-
 use eframe::egui::{self, RichText, Stroke};
 
 use crate::core::queue::{host_of, DownloadJob, JobStatus};
@@ -37,7 +36,9 @@ pub fn open_file(path: &str) {
     let mut command = std::process::Command::new("cmd");
     #[cfg(windows)]
     {
+        use std::os::windows::process::CommandExt;
         command.args(["/C", "start", "", path]);
+        command.creation_flags(0x0800_0000); /* CREATE_NO_WINDOW */
     }
     #[cfg(not(windows))]
     let mut command = std::process::Command::new("xdg-open");
@@ -66,7 +67,12 @@ pub fn show(ctx: &egui::Context, job: &mut DownloadJob, lang: Lang, p: &Palette)
         .show(ctx, |ui| {
             ui.add_space(14.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new(i18n::tr(lang, Key::DetailsTitle)).size(15.0).strong().color(p.text));
+                ui.label(
+                    RichText::new(i18n::tr(lang, Key::DetailsTitle))
+                        .size(15.0)
+                        .strong()
+                        .color(p.text),
+                );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button(i18n::tr(lang, Key::Close)).clicked() {
                         outcome.close = true;
@@ -75,7 +81,11 @@ pub fn show(ctx: &egui::Context, job: &mut DownloadJob, lang: Lang, p: &Palette)
             });
             ui.add_space(6.0);
 
-            ui.label(RichText::new(job.filename.as_str()).size(14.0).color(p.text));
+            ui.label(
+                RichText::new(job.filename.as_str())
+                    .size(14.0)
+                    .color(p.text),
+            );
             ui.add_space(2.0);
             ui.label(
                 RichText::new(format!(
@@ -183,10 +193,8 @@ pub fn show(ctx: &egui::Context, job: &mut DownloadJob, lang: Lang, p: &Palette)
             ui.label(RichText::new(i18n::tr(lang, Key::Filename)).color(p.text));
             ui.add_space(2.0);
             let mut name = job.filename.clone();
-            let name_response = ui.add(
-                egui::TextEdit::singleline(&mut name)
-                    .desired_width(ui.available_width()),
-            );
+            let name_response =
+                ui.add(egui::TextEdit::singleline(&mut name).desired_width(ui.available_width()));
             if name_response.changed() && !name.trim().is_empty() {
                 job.filename = name.trim().to_string();
                 outcome.changed = true;
@@ -194,7 +202,13 @@ pub fn show(ctx: &egui::Context, job: &mut DownloadJob, lang: Lang, p: &Palette)
 
             if let Some(quality) = &job.quality {
                 ui.add_space(8.0);
-                ui.label(RichText::new(format!("{}", i18n::tr(lang, Key::QualityLabel).replace("{quality}", quality))).color(p.text));
+                ui.label(
+                    RichText::new(format!(
+                        "{}",
+                        i18n::tr(lang, Key::QualityLabel).replace("{quality}", quality)
+                    ))
+                    .color(p.text),
+                );
             }
 
             ui.add_space(14.0);
@@ -232,7 +246,9 @@ pub fn show(ctx: &egui::Context, job: &mut DownloadJob, lang: Lang, p: &Palette)
                 {
                     outcome.action = Some(Action::Cancel);
                 }
-                if job.status != JobStatus::Done && ui.button(i18n::tr(lang, Key::CopyLink)).clicked() {
+                if job.status != JobStatus::Done
+                    && ui.button(i18n::tr(lang, Key::CopyLink)).clicked()
+                {
                     ui.ctx().copy_text(job.url.clone());
                 }
             });
