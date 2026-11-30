@@ -5,10 +5,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use suppaftp::types::FileType;
-use suppaftp::FtpStream;
+use suppaftp::{NativeTlsConnector, NativeTlsFtpStream};
 
 use crate::core::queue::DownloadJob;
 
+pub use super::ftp_url::is_ftp;
+use super::ftp_url::Target;
 use super::job::{part_path, parts_dir, unique_target, RateLimiter};
 use super::{
     cancelled_cleanup, emit, emit_state, fail, throttle_global, Control, EngineState, Event,
@@ -17,58 +19,28 @@ use super::{
 const CHUNK: usize = 64 * 1024;
 const TICK: Duration = Duration::from_millis(250);
 const PAUSE_POLL: Duration = Duration::from_millis(100);
-const DEFAULT_PORT: u16 = 21;
 
-pub fn is_ftp(raw: &str) -> bool {
-    raw.trim()
-        .get(..6)
-        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("ftp://"))
-}
-
-#[derive(Debug, PartialEq, Eq)]
-struct Target {
-    address: String,
-    user: String,
-    password: String,
-    path: String,
-}
-
-impl Target {
-    fn parse(url: &str) -> Option<Self> {
-        let text = url.trim();
-        if !is_ftp(text) {
-            return None;
-        }
-        let rest = &text[6..];
-        let (authority, path) = match rest.find('/') {
-            Some(index) => (&rest[..index], &rest[index..]),
-            None => (rest, ""),
-        };
-        let (userinfo, host) = match authority.rsplit_once('@') {
-            Some((userinfo, host)) => (Some(userinfo), host),
-            None => (None, authority),
-        };
-        if host.is_empty() || path.len() < 2 {
-            return None;
-        }
-        let (user, password) = match userinfo {
-            Some(info) => match info.split_once(':') {
-                Some((user, password)) => (user.to_string(), password.to_string()),
-                None => (info.to_string(), String::new()),
-            },
-            None => ("anonymous".to_string(), "lotus@".to_string()),
-        };
-        let address = if host.contains(':') {
-            host.to_string()
-        } else {
-            format!("{host}:{DEFAULT_PORT}")
-        };
-        Some(Self {
-            address,
-            user,
-            password,
-            path: path.to_string(),
-        })
+/// Plain FTP keeps the same stream type as FTPS so the transfer loop has
+/// one code path; without AUTH TLS it simply never leaves plaintext.
+fn connect(target: &Target) -> Result<NativeTlsFtpStream, String> {
+    if !target.secure {
+        return NativeTlsFtpStream::connect(target.address.as_str()).map_err(|err| err.to_string());
+    }
+    let tls =
+        suppaftp::native_tls::TlsConnector::new().map_err(|err| format!("tls setup: {err}"))?;
+    let connector = NativeTlsConnector::from(tls);
+    if target.implicit {
+        NativeTlsFtpStream::connect_secure_implicit(
+            target.address.as_str(),
+            connector,
+            &target.host,
+        )
+        .map_err(|err| err.to_string())
+    } else {
+        NativeTlsFtpStream::connect(target.address.as_str())
+            .map_err(|err| err.to_string())?
+            .into_secure(connector, &target.host)
+            .map_err(|err| err.to_string())
     }
 }
 
@@ -90,7 +62,7 @@ pub(super) fn run(job: DownloadJob, control: Arc<Control>, tx: Sender<Event>) {
     let part = part_path(&job.folder, &job.id);
 
     emit_state(&tx, &job.id, EngineState::Running);
-    let mut stream = match FtpStream::connect(target.address.as_str()) {
+    let mut stream = match connect(&target) {
         Ok(stream) => stream,
         Err(err) => {
             fail(&tx, &job.id, format!("ftp connect: {err}"));
@@ -221,46 +193,4 @@ pub(super) fn run(job: DownloadJob, control: Arc<Control>, tx: Sender<Event>) {
         },
     );
     emit_state(&tx, &job.id, EngineState::Done);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_anonymous_and_credential_urls() {
-        assert_eq!(
-            Target::parse("ftp://ftp.gnu.org/gnu/bash/bash-5.2.tar.gz"),
-            Some(Target {
-                address: "ftp.gnu.org:21".to_string(),
-                user: "anonymous".to_string(),
-                password: "lotus@".to_string(),
-                path: "/gnu/bash/bash-5.2.tar.gz".to_string(),
-            })
-        );
-        assert_eq!(
-            Target::parse("  FTP://bob:secret@example.com:2121/pub/file.iso  "),
-            Some(Target {
-                address: "example.com:2121".to_string(),
-                user: "bob".to_string(),
-                password: "secret".to_string(),
-                path: "/pub/file.iso".to_string(),
-            })
-        );
-    }
-
-    #[test]
-    fn rejects_other_schemes_and_empty_paths() {
-        for url in [
-            "http://example.com/file.iso",
-            "ftps://example.com/file.iso",
-            "ftp://example.com/",
-            "ftp://example.com",
-            "ftp:///file.iso",
-        ] {
-            assert!(Target::parse(url).is_none(), "{url}");
-        }
-        assert!(is_ftp("FTP://host/x"));
-        assert!(!is_ftp("https://host/x"));
-    }
 }

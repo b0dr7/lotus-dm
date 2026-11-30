@@ -82,6 +82,12 @@ pub struct Settings {
     pub max_connections_per_server: u8,
     pub max_concurrent_downloads: u8,
     pub clipboard_watch: bool,
+    /// Cap every download to a trickle regardless of the global limit.
+    pub snail_mode: bool,
+    /// Comma/space separated hosts the automatic ingest paths must ignore.
+    pub skip_domains: String,
+    /// Comma/space separated file extensions the automatic ingest paths must ignore.
+    pub skip_exts: String,
     pub bridge_enabled: bool,
     pub bridge_port: u16,
     pub auto_start_enabled: bool,
@@ -108,6 +114,9 @@ impl Default for Settings {
             default_folder: default_download_folder(),
             global_speed_limit_kbps: 0,
             clipboard_watch: false,
+            snail_mode: false,
+            skip_domains: String::new(),
+            skip_exts: String::new(),
             bridge_enabled: true,
             bridge_port: crate::core::bridge::DEFAULT_PORT,
             auto_start_enabled: false,
@@ -131,7 +140,21 @@ impl Default for Settings {
     }
 }
 
+/// Snail mode ceiling in KB/s. Small enough to crawl, large enough to
+/// keep a single connection alive.
+pub const SNAIL_KBPS: u64 = 64;
+
 impl Settings {
+    /// The limit the engine should run with right now: snail mode wins
+    /// over whatever the global limit says.
+    pub fn effective_global_limit(&self) -> u64 {
+        if self.snail_mode {
+            SNAIL_KBPS
+        } else {
+            self.global_speed_limit_kbps
+        }
+    }
+
     pub fn torrent_policy(&self) -> Policy {
         Policy {
             encryption: self.torrent_encryption,

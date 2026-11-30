@@ -27,6 +27,36 @@ impl JobStatus {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Priority {
+    Low,
+    #[default]
+    Normal,
+    High,
+}
+
+impl Priority {
+    pub fn label(self) -> &'static str {
+        match self {
+            Priority::Low => "Low",
+            Priority::Normal => "Normal",
+            Priority::High => "High",
+        }
+    }
+
+    /// Start order: high grabs free slots first, low goes last.
+    pub fn rank(self) -> u8 {
+        match self {
+            Priority::High => 0,
+            Priority::Normal => 1,
+            Priority::Low => 2,
+        }
+    }
+}
+
+/// The six tag pills, same set as the Android build.
+pub const JOB_TAGS: [&str; 6] = ["Video", "Music", "Docs", "Apps", "Archives", "Other"];
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DownloadJob {
     pub id: String,
@@ -48,6 +78,10 @@ pub struct DownloadJob {
     pub mirrors: Vec<String>,
     #[serde(default)]
     pub start_at: Option<u64>,
+    #[serde(default)]
+    pub priority: Priority,
+    #[serde(default)]
+    pub tag: String,
     #[serde(skip)]
     pub speed_bps: u64,
 }
@@ -68,6 +102,8 @@ impl DownloadJob {
             quality: None,
             mirrors: Vec::new(),
             start_at: None,
+            priority: Priority::Normal,
+            tag: String::new(),
             speed_bps: 0,
         }
     }

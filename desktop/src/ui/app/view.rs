@@ -98,7 +98,17 @@ impl LotusApp {
                 }
             }
             Nav::Settings => {
-                settings_view::settings_panel(ui, &mut self.settings, self.bridge_port, p)
+                egui::ScrollArea::vertical()
+                    .id_salt("settings-scroll")
+                    .show(ui, |ui| {
+                        settings_view::settings_panel(ui, &mut self.settings, self.bridge_port, p);
+                        crate::ui::settings_filters::filters_section(
+                            ui,
+                            &mut self.settings,
+                            &self.bridge_filter,
+                            p,
+                        );
+                    });
             }
             Nav::Help => {
                 help_view::help_panel(ui, self.settings.language, p);

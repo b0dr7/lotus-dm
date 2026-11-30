@@ -12,6 +12,7 @@ use eframe::egui::{self, CentralPanel};
 use crate::core::bridge;
 use crate::core::queue::{self, DownloadJob, JobStatus};
 use crate::core::settings::{self, Settings};
+use crate::core::skip::{self, SharedFilter};
 use crate::core::sys;
 use crate::engine::{self, Control, Event};
 use crate::ui::add_dialog::AddDialog;
@@ -48,6 +49,10 @@ pub struct LotusApp {
     bridge_rx: Receiver<bridge::AddRequest>,
     bridge_cmd_rx: Receiver<bridge::BridgeCmd>,
     bridge_port: Option<u16>,
+    bridge_filter: SharedFilter,
+    /// Global limit currently wired into the engine; reasserted whenever
+    /// settings drift (snail mode wins over the plain global limit).
+    applied_limit: u64,
     convert_msg: Option<String>,
     convert_rx: Option<Receiver<String>>,
     light_theme: bool,
@@ -73,7 +78,8 @@ impl LotusApp {
         let settings = settings::load();
         theme::apply(settings.theme_mode, &cc.egui_ctx);
         let light_theme = theme::is_light(settings.theme_mode);
-        engine::set_global_limit_kbps(settings.global_speed_limit_kbps);
+        let applied_limit = settings.effective_global_limit();
+        engine::set_global_limit_kbps(applied_limit);
         engine::torrent::set_policy(settings.torrent_policy());
 
         let mut queue = queue::load();
@@ -87,12 +93,15 @@ impl LotusApp {
         let (event_tx, event_rx) = mpsc::channel();
         let (bridge_tx, bridge_rx) = mpsc::channel();
         let (bridge_cmd_tx, bridge_cmd_rx) = mpsc::channel();
+        let bridge_filter =
+            skip::SkipFilter::new(&settings.skip_domains, &settings.skip_exts).share();
         let bridge_port = if settings.bridge_enabled {
             let ctx = cc.egui_ctx.clone();
             bridge::start(
                 settings.bridge_port,
                 bridge_tx,
                 bridge_cmd_tx,
+                Arc::clone(&bridge_filter),
                 Arc::new(move || ctx.request_repaint()),
             )
         } else {
@@ -122,6 +131,8 @@ impl LotusApp {
             bridge_rx,
             bridge_cmd_rx,
             bridge_port,
+            bridge_filter,
+            applied_limit,
             convert_msg: None,
             convert_rx: None,
             light_theme,
@@ -135,7 +146,12 @@ impl LotusApp {
 
 impl eframe::App for LotusApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        tray::set_speed_hint(self.settings.global_speed_limit_kbps);
+        let effective = self.settings.effective_global_limit();
+        if effective != self.applied_limit {
+            engine::set_global_limit_kbps(effective);
+            self.applied_limit = effective;
+        }
+        tray::set_speed_hint(effective);
         for action in tray::poll() {
             self.handle_tray(action, ctx);
         }
@@ -182,6 +198,18 @@ impl eframe::App for LotusApp {
         self.start_pending();
         self.maybe_auto_start();
         self.watch.poll(ctx, self.settings.clipboard_watch);
+        // Clipboard links go through the skip filter: a hit never reaches
+        // the prompt, so nothing is queued and nothing is lost.
+        if self.watch.pending.as_deref().is_some_and(|url| {
+            skip::is_skipped(
+                url,
+                "",
+                &self.settings.skip_domains,
+                &self.settings.skip_exts,
+            )
+        }) {
+            self.watch.pending = None;
+        }
 
         if ctx.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::T)) {
             self.settings.theme_mode = self.settings.theme_mode.next();
@@ -206,7 +234,7 @@ impl eframe::App for LotusApp {
         queue_view::status_bar(
             ctx,
             &self.queue,
-            self.settings.global_speed_limit_kbps,
+            self.settings.effective_global_limit(),
             self.settings.language,
             &p,
         );

@@ -125,6 +125,13 @@ pub enum Key {
     HomeSubtitle,
     SiteDownload,
     SiteEmpty,
+    Priority,
+    Tag,
+    SnailMode,
+    SnailHint,
+    SkipDomains,
+    SkipExts,
+    SkipIngestHint,
 }
 
 pub fn tr(lang: Lang, key: Key) -> &'static str {

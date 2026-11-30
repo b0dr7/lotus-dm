@@ -8,6 +8,7 @@ use crate::core::queue::DownloadJob;
 
 pub mod convert;
 pub mod ftp;
+pub mod ftp_url;
 pub mod job;
 pub mod media;
 pub mod seg_thread;

@@ -173,49 +173,7 @@ pub fn show(ctx: &egui::Context, job: &mut DownloadJob, lang: Lang, p: &Palette)
                 }
             }
 
-            ui.label(RichText::new(i18n::tr(lang, Key::SpeedLimit)).color(p.text));
-            ui.add_space(2.0);
-            let mut limit = job.speed_limit_kbps;
-            let response = ui.add(
-                egui::DragValue::new(&mut limit)
-                    .range(0..=102_400u64)
-                    .speed(16)
-                    .suffix(" KB/s"),
-            );
-            if response.changed() {
-                job.speed_limit_kbps = limit;
-                outcome.changed = true;
-            }
-            let note = if job.speed_limit_kbps == 0 {
-                i18n::tr(lang, Key::SpeedLimitNoteGlobal)
-            } else if matches!(job.status, JobStatus::Running | JobStatus::Paused) {
-                i18n::tr(lang, Key::SpeedLimitNoteNext)
-            } else {
-                i18n::tr(lang, Key::SpeedLimitNoteStart)
-            };
-            ui.label(RichText::new(note).size(11.5).color(p.muted));
-
-            ui.add_space(8.0);
-            ui.label(RichText::new(i18n::tr(lang, Key::Filename)).color(p.text));
-            ui.add_space(2.0);
-            let mut name = job.filename.clone();
-            let name_response =
-                ui.add(egui::TextEdit::singleline(&mut name).desired_width(ui.available_width()));
-            if name_response.changed() && !name.trim().is_empty() {
-                job.filename = name.trim().to_string();
-                outcome.changed = true;
-            }
-
-            if let Some(quality) = &job.quality {
-                ui.add_space(8.0);
-                ui.label(
-                    RichText::new(format!(
-                        "{}",
-                        i18n::tr(lang, Key::QualityLabel).replace("{quality}", quality)
-                    ))
-                    .color(p.text),
-                );
-            }
+            outcome.changed |= crate::ui::details_edit::show(ui, job, lang, p);
 
             ui.add_space(14.0);
             ui.horizontal_wrapped(|ui| {

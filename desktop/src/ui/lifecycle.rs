@@ -87,21 +87,25 @@ pub fn start_pending(
     limit: u8,
 ) {
     let mut free = free_slots(queue, limit);
-    for index in 0..queue.len() {
+    if free == 0 {
+        return;
+    }
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    // Start order: high priority first, then normal, then low. Stable, so
+    // within one priority level the queue order decides.
+    let mut due: Vec<usize> = (0..queue.len())
+        .filter(|&index| {
+            queue[index].status == JobStatus::Queued
+                && queue[index].start_at.map_or(true, |start| start <= now_ms)
+        })
+        .collect();
+    due.sort_by_key(|&index| queue[index].priority.rank());
+    for index in due {
         if free == 0 {
             break;
-        }
-        if queue[index].status != JobStatus::Queued {
-            continue;
-        }
-        if let Some(start) = queue[index].start_at {
-            let now_ms = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_millis() as u64)
-                .unwrap_or(0);
-            if start > now_ms {
-                continue;
-            }
         }
         let job = queue[index].clone();
         if spawn_job(&job, controls, tx) {

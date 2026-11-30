@@ -206,5 +206,18 @@ pub(super) fn pair(key: Key) -> (&'static str, &'static str) {
             "Enter a URL and click Browse.",
             "Введите URL и нажмите «Обзор».",
         ),
+        Key::Priority => ("Priority", "Приоритет"),
+        Key::Tag => ("Tag", "Метка"),
+        Key::SnailMode => ("Snail mode", "Режим улитки"),
+        Key::SnailHint => (
+            "Caps every download at 64 KB/s whatever the global limit says.",
+            "Ограничивает все загрузки до 64 КБ/с, какой бы ни был общий лимит.",
+        ),
+        Key::SkipDomains => ("Skip domains", "Пропускать домены"),
+        Key::SkipExts => ("Skip file types", "Пропускать типы файлов"),
+        Key::SkipIngestHint => (
+            "Applied to browser and clipboard adds. Manual adds are never filtered.",
+            "Действует на загрузки из браузера и буфера обмена. Ручные добавки не фильтруются.",
+        ),
     }
 }

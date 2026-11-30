@@ -6,7 +6,7 @@ use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2,
 };
 
-use crate::core::queue::{host_of, DownloadJob, JobStatus};
+use crate::core::queue::{host_of, DownloadJob, JobStatus, Priority};
 use crate::core::settings::Lang;
 use crate::engine::{Control, Event};
 use crate::ui::file_icon;
@@ -77,10 +77,28 @@ pub fn row(
     painter.rect_filled(chip_rect, CornerRadius::same(11), chip_bg);
     painter.galley(chip_rect.min + Vec2::new(7.0, 3.0), chip_galley, chip_fg);
 
+    // priority marker between the name and the chip; the name clips before it
+    let mut name_right = chip_rect.left() - 8.0;
+    if job.priority != Priority::Normal {
+        let (text, color) = match job.priority {
+            Priority::High => ("HIGH", p.accent),
+            Priority::Low => ("LOW", p.muted),
+            Priority::Normal => ("", p.muted),
+        };
+        let galley = painter.layout_no_wrap(text.to_string(), FontId::proportional(10.0), color);
+        let x = (name_right - galley.size().x).max(text_left);
+        painter.galley(
+            Pos2::new(x, chip_rect.center().y - galley.size().y / 2.0),
+            galley,
+            color,
+        );
+        name_right = (x - 8.0).max(text_left);
+    }
+
     // file name, clipped before the chip
     let name_clip = Rect::from_min_max(
         Pos2::new(text_left, rect.top()),
-        Pos2::new((chip_rect.left() - 8.0).max(text_left), rect.top() + 40.0),
+        Pos2::new(name_right.max(text_left), rect.top() + 40.0),
     );
     painter.with_clip_rect(name_clip).text(
         Pos2::new(text_left, rect.top() + 26.0),
@@ -99,6 +117,11 @@ pub fn row(
         )
     } else {
         host_of(&job.url)
+    };
+    let host_text = if job.tag.is_empty() {
+        host_text
+    } else {
+        format!("{host_text}  ·  {}", job.tag)
     };
     painter
         .with_clip_rect(Rect::from_min_max(

@@ -10,7 +10,7 @@ serde_json = "1"
 dirs = "6"
 ureq = "2"
 rfd = "0.18.0"
-suppaftp = { version = "12", default-features = false }
+suppaftp = { version = "12", default-features = false, features = ["native-tls", "deprecated"] }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "io-util", "sync"] }
 flate2 = "1"
 
