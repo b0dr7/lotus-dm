@@ -40,6 +40,20 @@
   <button id="send" class="primary" type="button" disabled>Add to queue</button>
   <p class="note" id="note"></p>
 
+  <div class="catch">
+    <label class="catch-row" for="catch">
+      <span>Auto-catch downloads</span>
+      <input type="checkbox" id="catch">
+      <span class="switch"></span>
+    </label>
+    <div class="catch-lists" id="catchLists" hidden>
+      <label class="mini" for="skipDomains">Skip domains</label>
+      <input id="skipDomains" type="text" placeholder="example.com, intranet.local" spellcheck="false">
+      <label class="mini" for="skipExts">Skip file types</label>
+      <input id="skipExts" type="text" placeholder="exe, msi, iso" spellcheck="false">
+    </div>
+  </div>
+
   <footer class="foot">
     <label for="port">Bridge port</label>
     <input id="port" type="number" min="1024" max="65535" step="1" inputmode="numeric">

@@ -4,6 +4,10 @@ const PORT_KEY = "lotusBridgePort";
 const PORT_DEFAULT = 8460;
 const PORT_SPAN = 10;
 
+const CATCH_KEY = "lotusAutoCatch";
+const SKIP_DOMAINS_KEY = "lotusSkipDomains";
+const SKIP_EXTS_KEY = "lotusSkipExts";
+
 const MEDIA_SITES = [
   "https://www.youtube.com/",
   "https://youtube.com/",
@@ -22,6 +26,10 @@ const portEl = document.getElementById("port");
 const saveEl = document.getElementById("save");
 const qualityRow = document.getElementById("qualityRow");
 const qualityEl = document.getElementById("quality");
+const catchEl = document.getElementById("catch");
+const catchListsEl = document.getElementById("catchLists");
+const skipDomainsEl = document.getElementById("skipDomains");
+const skipExtsEl = document.getElementById("skipExts");
 
 let currentUrl = "";
 
@@ -142,4 +150,30 @@ saveEl.addEventListener("click", async () => {
   await refresh();
 });
 
+async function refreshCatch() {
+  try {
+    const stored = await api.storage.local.get([CATCH_KEY, SKIP_DOMAINS_KEY, SKIP_EXTS_KEY]);
+    catchEl.checked = stored[CATCH_KEY] !== false;
+    skipDomainsEl.value = stored[SKIP_DOMAINS_KEY] || "";
+    skipExtsEl.value = stored[SKIP_EXTS_KEY] || "";
+  } catch (err) {
+    catchEl.checked = false;
+  }
+  catchListsEl.hidden = !catchEl.checked;
+}
+
+catchEl.addEventListener("change", async () => {
+  catchListsEl.hidden = !catchEl.checked;
+  await api.storage.local.set({ [CATCH_KEY]: catchEl.checked });
+});
+
+skipDomainsEl.addEventListener("change", async () => {
+  await api.storage.local.set({ [SKIP_DOMAINS_KEY]: skipDomainsEl.value });
+});
+
+skipExtsEl.addEventListener("change", async () => {
+  await api.storage.local.set({ [SKIP_EXTS_KEY]: skipExtsEl.value });
+});
+
 refresh();
+refreshCatch();

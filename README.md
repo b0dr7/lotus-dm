@@ -41,6 +41,9 @@ Both also build in GitHub Actions on every tag push.
 Firefox: install link on the website (listing in review).
 Chromium: download the extension zip from the website and load it unpacked.
 See the in-app Help panel for the full steps.
+The extension can auto-catch downloads: every browser download is held,
+sent to the queue, and dropped from the browser. Toggle it in the
+extension popup, with skip lists for domains and file types.
 
 ## Data and privacy
 

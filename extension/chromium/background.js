@@ -4,6 +4,10 @@ const PORT_KEY = "lotusBridgePort";
 const PORT_DEFAULT = 8460;
 const PORT_SPAN = 10;
 
+const CATCH_KEY = "lotusAutoCatch";
+const SKIP_DOMAINS_KEY = "lotusSkipDomains";
+const SKIP_EXTS_KEY = "lotusSkipExts";
+
 const MEDIA_SITES = [
   "https://www.youtube.com/",
   "https://youtube.com/",
@@ -79,6 +83,136 @@ function defaultQuality(url) {
   return isMediaSite(url) ? "720p" : null;
 }
 
+function parseList(text) {
+  return String(text || "")
+    .split(/[\s,;]+/)
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function parseExts(text) {
+  return parseList(text)
+    .map((entry) => entry.replace(/^\./, ""))
+    .filter(Boolean);
+}
+
+function hostnameOf(url) {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch (err) {
+    return "";
+  }
+}
+
+function domainMatches(host, patterns) {
+  return patterns.some((pattern) => {
+    const clean = pattern.replace(/^\*\./, "").replace(/^\./, "");
+    if (!clean) return false;
+    return host === clean || host.endsWith("." + clean);
+  });
+}
+
+function extensionOf(name, url) {
+  let source = String(name || "");
+  if (!source) {
+    try {
+      source = new URL(url).pathname;
+    } catch (err) {
+      source = "";
+    }
+  }
+  const last = source.split(/[\\/]/).pop() || "";
+  const dot = last.lastIndexOf(".");
+  return dot > 0 ? last.slice(dot + 1).toLowerCase() : "";
+}
+
+function filenameFor(item) {
+  if (item.suggestedFilename) return item.suggestedFilename;
+  if (item.filename) {
+    const base = item.filename.split(/[\\/]/).pop();
+    if (base && /\.[a-z0-9]{2,5}$/i.test(base)) return base;
+  }
+  try {
+    const path = new URL(item.url).pathname;
+    const last = path.split("/").filter(Boolean).pop() || "";
+    if (!/\.[a-z0-9]{2,5}$/i.test(last)) return null;
+    try {
+      return decodeURIComponent(last);
+    } catch (err) {
+      return last;
+    }
+  } catch (err) {
+    return null;
+  }
+}
+
+function isSkipped(item, settings) {
+  if (settings.domains.length && domainMatches(hostnameOf(item.url), settings.domains)) {
+    return true;
+  }
+  if (settings.exts.length) {
+    const ext = extensionOf(item.suggestedFilename || item.filename, item.url);
+    if (ext && settings.exts.indexOf(ext) !== -1) return true;
+  }
+  return false;
+}
+
+async function loadCatchSettings() {
+  try {
+    const stored = await api.storage.local.get([CATCH_KEY, SKIP_DOMAINS_KEY, SKIP_EXTS_KEY]);
+    return {
+      enabled: stored[CATCH_KEY] !== false,
+      domains: parseList(stored[SKIP_DOMAINS_KEY]),
+      exts: parseExts(stored[SKIP_EXTS_KEY])
+    };
+  } catch (err) {
+    return { enabled: false, domains: [], exts: [] };
+  }
+}
+
+async function catchDownload(item) {
+  if (!item || !/^https?:/i.test(item.url || "")) return;
+  if (item.byExtensionId === api.runtime.id) return;
+  const settings = await loadCatchSettings();
+  if (!settings.enabled) return;
+  if (isSkipped(item, settings)) return;
+
+  // Hold the browser's copy first so nothing lands on disk while we decide.
+  if (item.canPause && item.state === "in_progress") {
+    try {
+      await api.downloads.pause(item.id);
+    } catch (err) {}
+  }
+  let current = item;
+  try {
+    const list = await api.downloads.get(item.id);
+    if (list && list[0]) current = list[0];
+  } catch (err) {
+    return;
+  }
+  if (current.state === "complete") return;
+
+  try {
+    await sendToLotus(current.url, filenameFor(current), defaultQuality(current.url));
+  } catch (err) {
+    flashFail();
+    if (current.paused) {
+      try {
+        await api.downloads.resume(current.id);
+      } catch (err2) {}
+    }
+    return;
+  }
+
+  try {
+    await api.downloads.cancel(current.id);
+  } catch (err) {}
+  try {
+    await api.downloads.remove(current.id);
+  } catch (err) {}
+  flashOk();
+}
+
 function flashBadge(color, text, delay) {
   api.action.setBadgeBackgroundColor({ color: color });
   api.action.setBadgeText({ text: text });
@@ -142,3 +276,11 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     .catch((err) => sendResponse({ ok: false, error: String(err.message || err) }));
   return true;
 });
+
+// Auto-catch: hold every browser download, forward it to Lotus, and drop the
+// browser's own copy. Non-http(s) schemes and the skip lists stay untouched.
+if (api.downloads && api.downloads.onCreated) {
+  api.downloads.onCreated.addListener((item) => {
+    catchDownload(item).catch(() => {});
+  });
+}
