@@ -107,6 +107,19 @@ impl DownloadJob {
             speed_bps: 0,
         }
     }
+
+    /// Fail over to the next mirror: the URL that just failed goes to the
+    /// back of the list, the next alternate becomes the primary. Round-robin,
+    /// so a retry budget of three cycles through every source. Returns false
+    /// when there is nothing to switch to.
+    pub fn rotate_mirror(&mut self) -> bool {
+        if self.mirrors.is_empty() {
+            return false;
+        }
+        let failed = std::mem::replace(&mut self.url, self.mirrors.remove(0));
+        self.mirrors.push(failed);
+        true
+    }
 }
 
 static ID_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -167,5 +180,56 @@ pub fn host_of(url: &str) -> String {
         url.to_string()
     } else {
         host.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn job_with_mirrors() -> DownloadJob {
+        let mut job = DownloadJob::new_queued(
+            "https://a.example/file.bin".to_string(),
+            "file.bin".to_string(),
+            "C:/Downloads".to_string(),
+        );
+        job.mirrors = vec![
+            "https://b.example/file.bin".to_string(),
+            "https://c.example/file.bin".to_string(),
+        ];
+        job
+    }
+
+    #[test]
+    fn rotation_is_round_robin_and_never_runs_dry() {
+        let mut job = job_with_mirrors();
+        assert!(job.rotate_mirror());
+        assert_eq!(job.url, "https://b.example/file.bin");
+        assert_eq!(
+            job.mirrors,
+            vec![
+                "https://c.example/file.bin".to_string(),
+                "https://a.example/file.bin".to_string()
+            ]
+        );
+        assert!(job.rotate_mirror());
+        assert_eq!(job.url, "https://c.example/file.bin");
+        assert!(job.rotate_mirror());
+        assert_eq!(job.url, "https://a.example/file.bin");
+        // still round-robining, never empties while the budget lasts
+        assert!(job.rotate_mirror());
+        assert_eq!(job.url, "https://b.example/file.bin");
+    }
+
+    #[test]
+    fn a_single_source_job_has_nowhere_to_rotate() {
+        let mut job = DownloadJob::new_queued(
+            "https://a.example/file.bin".to_string(),
+            "file.bin".to_string(),
+            "C:/Downloads".to_string(),
+        );
+        assert!(!job.rotate_mirror());
+        assert_eq!(job.url, "https://a.example/file.bin");
+        assert!(job.mirrors.is_empty());
     }
 }

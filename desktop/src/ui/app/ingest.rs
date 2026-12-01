@@ -155,6 +155,9 @@ impl LotusApp {
             EngineState::Done => self.retry.forget(id),
             _ => {}
         }
+        // Fail over while a retry is still scheduled: the backoff requeue
+        // then lands on the next mirror instead of the dead URL.
+        let rotate = matches!(state, EngineState::Failed(_)) && self.retry.will_retry(id);
         let terminal = matches!(
             state,
             EngineState::Queued | EngineState::Done | EngineState::Failed(_)
@@ -189,6 +192,9 @@ impl LotusApp {
                     job.status = JobStatus::Failed;
                     job.error = Some(message);
                     job.speed_bps = 0;
+                    if rotate {
+                        job.rotate_mirror();
+                    }
                     changed = true;
                 }
             }
