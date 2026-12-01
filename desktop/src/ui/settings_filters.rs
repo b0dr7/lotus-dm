@@ -20,7 +20,7 @@ pub fn filters_section(ui: &mut egui::Ui, cfg: &mut Settings, filter: &SharedFil
     ui.add_space(12.0);
     ui.label(RichText::new(i18n::tr(lang, Key::SkipDomains)).color(p.text));
     ui.add_space(2.0);
-    let mut changed = ui
+    changed |= ui
         .add(
             egui::TextEdit::singleline(&mut cfg.skip_domains)
                 .desired_width(ui.available_width())
